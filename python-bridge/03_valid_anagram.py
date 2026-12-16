@@ -1,17 +1,30 @@
-# DAY 3: TUPLES + VALID ANAGRAM
+class Solution:
+    def isAnagram(self, s: str, t: str) -> bool:
+        if len(s) != len(t):
+            return False
 
-# Python Tuple basics
-student = ("Sujan", 20, "CSE")
+        frequency = {}
 
-print("Student:", student)
-print("Name:", student[0])
-print("Length:", len(student))
+        for char in s:
+            frequency[char] = frequency.get(char, 0) + 1
 
-# LeetCode 242: Valid Anagram
+        for char in t:
+            if char not in frequency:
+                return False
 
-def is_anagram(s, t):
-    return sorted(s) == sorted(t)
+            frequency[char] -= 1
+
+            if frequency[char] < 0:
+                return False
+
+        return True
 
 
-print(is_anagram("anagram", "nagaram"))
-print(is_anagram("rat", "car"))
+# Test cases
+solution = Solution()
+
+print(solution.isAnagram("anagram", "nagaram"))  # True
+print(solution.isAnagram("rat", "car"))          # False
+print(solution.isAnagram("a", "a"))              # True
+print(solution.isAnagram("ab", "a"))              # False
+print(solution.isAnagram("listen", "silent"))     # True
