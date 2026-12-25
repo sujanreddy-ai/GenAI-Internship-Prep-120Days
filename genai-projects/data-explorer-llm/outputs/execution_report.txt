@@ -1,0 +1,25 @@
+DATA EXPLORER + GEMINI — EXECUTION REPORT
+Run timestamp: 2026-12-25 22:23:00
+--------------------------------------------------
+Raw dataset shape       : (29,918, 19)
+Cleaned dataset shape   : (29,918, 23)
+Cleaned CSV output      : C:\Users\Sujan Reddy\OneDrive\Documents\Desktop\ML_Practical1\GenAI-Internship-Prep-120Days\genai-projects\data-explorer-llm\data\processed\listings_cleaned.csv
+Invalid dates coerced   : 0
+Missing prices kept     : 10,512
+Priced listings         : 19,406 (64.86%)
+Median / Mean price     : $182.00 / $310.19
+Charts generated        : 6
+EDA JSON summary        : C:\Users\Sujan Reddy\OneDrive\Documents\Desktop\ML_Practical1\GenAI-Internship-Prep-120Days\genai-projects\data-explorer-llm\outputs\analysis_summary.json
+Gemini status           : skipped (Gemini API key not configured. To enable AI summaries, copy .env.example to .env and set GEMINI_API_KEY.)
+
+KEY DATA-BACKED FINDINGS:
+1. Market dominated by Entire Homes/Apartments and Private Rooms
+   Entire home/apt (54.85%) and Private room (42.96%) account for the vast majority of listings, while Hotel room and Shared room make up a small niche. Median nightly prices differ sharply: Hotel room ($650.0), Entire home/apt ($218.0), and Private room ($115.0).
+2. Missing prices reflect inactive or zero-availability listings
+   10,512 listings (35.1%) have missing prices. Their median availability is 0.0 days/year, compared with 276.0 days/year for priced listings — justifying keeping them flagged instead of blindly dropping or imputing fake prices.
+3. Minimum stays are heavily concentrated at 30+ nights
+   24,139 listings (80.71%) require at least 30 nights per booking (median minimum stay: 30.0 nights), while only 18.88% allow 1–6 night short stays. This pattern is consistent with a market tilted toward mid-term stays.
+4. Heavily right-skewed prices with distinct outlier rates by room type
+   Overall mean price ($310.19) is much higher than the median ($182.0), with a maximum of $31,538.00 and an overall IQR upper-tail outlier rate of 8.5%. Analyzed separately by room type, Private room has the highest outlier rate at 10.16% (upper limit: $539.00).
+5. Strong geographic price gap across boroughs
+   Manhattan commands the highest median nightly price ($265.0), roughly 2.51× higher than Staten Island ($105.5), and holds 45.73% of all listings.

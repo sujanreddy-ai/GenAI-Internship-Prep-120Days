@@ -1,0 +1,330 @@
+{
+  "dataset_overview": {
+    "total_listings": 29918,
+    "total_columns": 23,
+    "priced_listings": 19406,
+    "priced_pct": 64.86,
+    "missing_price_listings": 10512,
+    "missing_price_pct": 35.14,
+    "borough_count": 5,
+    "neighbourhood_count": 223,
+    "overall_price_mean": 310.19,
+    "overall_price_median": 182.0
+  },
+  "room_type_summary": [
+    {
+      "room_type": "Entire home/apt",
+      "total_listings": 16410,
+      "share_pct": 54.85,
+      "priced_listings": 10111,
+      "median_price": 218.0,
+      "mean_price": 338.36,
+      "min_price": 42.0,
+      "max_price": 31538.0,
+      "median_availability_365": 227.0
+    },
+    {
+      "room_type": "Private room",
+      "total_listings": 12853,
+      "share_pct": 42.96,
+      "priced_listings": 8711,
+      "median_price": 115.0,
+      "mean_price": 244.26,
+      "min_price": 18.0,
+      "max_price": 12279.0,
+      "median_availability_365": 220.0
+    },
+    {
+      "room_type": "Hotel room",
+      "total_listings": 463,
+      "share_pct": 1.55,
+      "priced_listings": 429,
+      "median_price": 650.0,
+      "mean_price": 1030.51,
+      "min_price": 124.0,
+      "max_price": 16630.0,
+      "median_availability_365": 323.0
+    },
+    {
+      "room_type": "Shared room",
+      "total_listings": 192,
+      "share_pct": 0.64,
+      "priced_listings": 155,
+      "median_price": 91.0,
+      "mean_price": 183.55,
+      "min_price": 20.0,
+      "max_price": 3325.0,
+      "median_availability_365": 290.0
+    }
+  ],
+  "borough_summary": [
+    {
+      "borough": "Manhattan",
+      "total_listings": 13681,
+      "share_pct": 45.73,
+      "priced_listings": 8757,
+      "median_price": 265.0,
+      "mean_price": 443.79,
+      "median_availability_365": 232.0
+    },
+    {
+      "borough": "Brooklyn",
+      "total_listings": 10290,
+      "share_pct": 34.39,
+      "priced_listings": 6358,
+      "median_price": 156.0,
+      "mean_price": 218.84,
+      "median_availability_365": 178.0
+    },
+    {
+      "borough": "Queens",
+      "total_listings": 4637,
+      "share_pct": 15.5,
+      "priced_listings": 3240,
+      "median_price": 126.0,
+      "mean_price": 180.25,
+      "median_availability_365": 250.0
+    },
+    {
+      "borough": "Bronx",
+      "total_listings": 989,
+      "share_pct": 3.31,
+      "priced_listings": 765,
+      "median_price": 108.0,
+      "mean_price": 153.78,
+      "median_availability_365": 281.0
+    },
+    {
+      "borough": "Staten Island",
+      "total_listings": 321,
+      "share_pct": 1.07,
+      "priced_listings": 286,
+      "median_price": 105.5,
+      "mean_price": 140.21,
+      "median_availability_365": 290.0
+    }
+  ],
+  "top_10_neighbourhoods_min30": [
+    {
+      "neighbourhood": "Tribeca",
+      "borough": "Manhattan",
+      "priced_listings": 73,
+      "median_price": 617.0,
+      "mean_price": 1334.88
+    },
+    {
+      "neighbourhood": "Financial District",
+      "borough": "Manhattan",
+      "priced_listings": 327,
+      "median_price": 581.0,
+      "mean_price": 775.84
+    },
+    {
+      "neighbourhood": "SoHo",
+      "borough": "Manhattan",
+      "priced_listings": 142,
+      "median_price": 567.0,
+      "mean_price": 607.8
+    },
+    {
+      "neighbourhood": "Theater District",
+      "borough": "Manhattan",
+      "priced_listings": 273,
+      "median_price": 539.0,
+      "mean_price": 638.0
+    },
+    {
+      "neighbourhood": "Flatiron District",
+      "borough": "Manhattan",
+      "priced_listings": 52,
+      "median_price": 509.0,
+      "mean_price": 638.0
+    },
+    {
+      "neighbourhood": "Midtown",
+      "borough": "Manhattan",
+      "priced_listings": 1421,
+      "median_price": 474.0,
+      "mean_price": 630.19
+    },
+    {
+      "neighbourhood": "Greenwich Village",
+      "borough": "Manhattan",
+      "priced_listings": 79,
+      "median_price": 449.0,
+      "mean_price": 543.2
+    },
+    {
+      "neighbourhood": "West Village",
+      "borough": "Manhattan",
+      "priced_listings": 169,
+      "median_price": 319.0,
+      "mean_price": 525.43
+    },
+    {
+      "neighbourhood": "Murray Hill",
+      "borough": "Manhattan",
+      "priced_listings": 351,
+      "median_price": 297.0,
+      "mean_price": 510.74
+    },
+    {
+      "neighbourhood": "Chinatown",
+      "borough": "Manhattan",
+      "priced_listings": 165,
+      "median_price": 296.0,
+      "mean_price": 404.71
+    }
+  ],
+  "availability_summary": {
+    "overall_median_days": 227.0,
+    "overall_mean_days": 188.8,
+    "zero_availability_count": 7018,
+    "zero_availability_pct": 23.46,
+    "full_year_available_count": 1675,
+    "full_year_available_pct": 5.6,
+    "priced_median_availability_days": 276.0,
+    "missing_price_median_availability_days": 0.0,
+    "buckets": {
+      "0_days": 7018,
+      "1_to_90_days": 3236,
+      "91_to_180_days": 3257,
+      "181_to_364_days": 14732,
+      "365_days": 1675
+    }
+  },
+  "minimum_nights_summary": {
+    "median_nights": 30.0,
+    "pct_30_plus_nights": 80.71,
+    "count_30_plus_nights": 24139,
+    "count_exact_30_nights": 23222,
+    "pct_short_term_1_to_6": 18.88,
+    "count_over_365_nights": 16
+  },
+  "review_summary": {
+    "unreviewed_count": 8114,
+    "unreviewed_pct": 27.12,
+    "reviewed_count": 21804,
+    "overall_median_reviews": 5.0,
+    "reviewed_median_reviews": 12.0,
+    "mean_reviews_per_month_reviewed": 0.92,
+    "last_review_min": "2011-05-12",
+    "last_review_max": "2026-09-14",
+    "recent_year_counts": {
+      "2019": 857,
+      "2020": 795,
+      "2021": 500,
+      "2022": 944,
+      "2023": 3027,
+      "2024": 1420,
+      "2025": 2586,
+      "2026": 9540
+    }
+  },
+  "host_summary": {
+    "single_listing_count": 12950,
+    "single_listing_pct": 43.28,
+    "multi_listing_10_plus_count": 8076,
+    "multi_listing_10_plus_pct": 26.99,
+    "max_listings_by_single_host": 889
+  },
+  "license_summary": {
+    "missing_count": 24791,
+    "missing_pct": 82.86,
+    "exempt_count": 2877,
+    "exempt_pct": 9.62,
+    "registered_other_count": 2250,
+    "registered_other_pct": 7.52
+  },
+  "price_outliers_iqr": {
+    "overall": {
+      "count": 19406,
+      "q1": 104.0,
+      "median": 182.0,
+      "q3": 337.0,
+      "iqr": 233.0,
+      "lower_limit": 0.0,
+      "upper_limit": 686.5,
+      "outlier_count": 1650,
+      "outlier_rate_pct": 8.5,
+      "max_value": 31538.0
+    },
+    "by_room_type": {
+      "Entire home/apt": {
+        "count": 10111,
+        "q1": 150.0,
+        "median": 218.0,
+        "q3": 362.0,
+        "iqr": 212.0,
+        "lower_limit": 0.0,
+        "upper_limit": 680.0,
+        "outlier_count": 895,
+        "outlier_rate_pct": 8.85,
+        "max_value": 31538.0
+      },
+      "Hotel room": {
+        "count": 429,
+        "q1": 450.0,
+        "median": 650.0,
+        "q3": 1023.0,
+        "iqr": 573.0,
+        "lower_limit": 0.0,
+        "upper_limit": 1882.5,
+        "outlier_count": 40,
+        "outlier_rate_pct": 9.32,
+        "max_value": 16630.0
+      },
+      "Private room": {
+        "count": 8711,
+        "q1": 69.0,
+        "median": 115.0,
+        "q3": 257.0,
+        "iqr": 188.0,
+        "lower_limit": 0.0,
+        "upper_limit": 539.0,
+        "outlier_count": 885,
+        "outlier_rate_pct": 10.16,
+        "max_value": 12279.0
+      },
+      "Shared room": {
+        "count": 155,
+        "q1": 44.0,
+        "median": 91.0,
+        "q3": 218.5,
+        "iqr": 174.5,
+        "lower_limit": 0.0,
+        "upper_limit": 480.25,
+        "outlier_count": 10,
+        "outlier_rate_pct": 6.45,
+        "max_value": 3325.0
+      }
+    }
+  },
+  "key_findings": [
+    {
+      "id": "finding_1",
+      "title": "Market dominated by Entire Homes/Apartments and Private Rooms",
+      "detail": "Entire home/apt (54.85%) and Private room (42.96%) account for the vast majority of listings, while Hotel room and Shared room make up a small niche. Median nightly prices differ sharply: Hotel room ($650.0), Entire home/apt ($218.0), and Private room ($115.0)."
+    },
+    {
+      "id": "finding_2",
+      "title": "Missing prices reflect inactive or zero-availability listings",
+      "detail": "10,512 listings (35.1%) have missing prices. Their median availability is 0.0 days/year, compared with 276.0 days/year for priced listings \u2014 justifying keeping them flagged instead of blindly dropping or imputing fake prices."
+    },
+    {
+      "id": "finding_3",
+      "title": "Minimum stays are heavily concentrated at 30+ nights",
+      "detail": "24,139 listings (80.71%) require at least 30 nights per booking (median minimum stay: 30.0 nights), while only 18.88% allow 1\u20136 night short stays. This pattern is consistent with a market tilted toward mid-term stays."
+    },
+    {
+      "id": "finding_4",
+      "title": "Heavily right-skewed prices with distinct outlier rates by room type",
+      "detail": "Overall mean price ($310.19) is much higher than the median ($182.0), with a maximum of $31,538.00 and an overall IQR upper-tail outlier rate of 8.5%. Analyzed separately by room type, Private room has the highest outlier rate at 10.16% (upper limit: $539.00)."
+    },
+    {
+      "id": "finding_5",
+      "title": "Strong geographic price gap across boroughs",
+      "detail": "Manhattan commands the highest median nightly price ($265.0), roughly 2.51\u00d7 higher than Staten Island ($105.5), and holds 45.73% of all listings."
+    }
+  ]
+}
