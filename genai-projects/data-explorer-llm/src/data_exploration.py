@@ -171,12 +171,12 @@ def compute_eda_summary(df: pd.DataFrame) -> dict[str, Any]:
         "365_days": int((avail == 365).sum()),
     }
     availability_summary = {
-        "overall_median_days": _round(avail.median(), 1),
-        "overall_mean_days": _round(avail.mean(), 1),
+        "overall_median_days": _round(avail.median(), 1) if not avail.empty else None,
+        "overall_mean_days": _round(avail.mean(), 1) if not avail.empty else None,
         "zero_availability_count": int((avail == 0).sum()),
-        "zero_availability_pct": _round((avail == 0).mean() * 100.0),
+        "zero_availability_pct": _round((avail == 0).mean() * 100.0) if not avail.empty else 0.0,
         "full_year_available_count": int((avail == 365).sum()),
-        "full_year_available_pct": _round((avail == 365).mean() * 100.0),
+        "full_year_available_pct": _round((avail == 365).mean() * 100.0) if not avail.empty else 0.0,
         "priced_median_availability_days": _round(priced_df["availability_365"].median(), 1)
         if not priced_df.empty
         else None,
@@ -188,15 +188,26 @@ def compute_eda_summary(df: pd.DataFrame) -> dict[str, Any]:
         "buckets": availability_buckets,
     }
 
-    # Minimum nights patterns
+    # Minimum nights patterns (percentages computed over non-null minimum_nights)
     min_nights = df["minimum_nights"].dropna()
+    min_nights_non_null = int(len(min_nights))
+    min_nights_missing = int(df["minimum_nights"].isna().sum())
+    short_term_mask = (min_nights >= 1) & (min_nights <= 6)
+    mid_week_mask = (min_nights >= 7) & (min_nights <= 29)
+    long_term_mask = min_nights >= 30
     min_nights_summary = {
-        "median_nights": _round(min_nights.median(), 1),
-        "pct_30_plus_nights": _round((min_nights >= 30).mean() * 100.0),
-        "count_30_plus_nights": int((min_nights >= 30).sum()),
+        "non_null_count": min_nights_non_null,
+        "missing_count": min_nights_missing,
+        "median_nights": _round(min_nights.median(), 1) if min_nights_non_null else None,
+        "count_30_plus_nights": int(long_term_mask.sum()),
+        "pct_30_plus_nights": _round(long_term_mask.mean() * 100.0) if min_nights_non_null else 0.0,
         "count_exact_30_nights": int((min_nights == 30).sum()),
-        "pct_short_term_1_to_6": _round(((min_nights >= 1) & (min_nights <= 6)).mean() * 100.0),
+        "count_short_term_1_to_6": int(short_term_mask.sum()),
+        "pct_short_term_1_to_6": _round(short_term_mask.mean() * 100.0) if min_nights_non_null else 0.0,
+        "count_7_to_29_nights": int(mid_week_mask.sum()),
+        "pct_7_to_29_nights": _round(mid_week_mask.mean() * 100.0) if min_nights_non_null else 0.0,
         "count_over_365_nights": int((min_nights > 365).sum()),
+        "denominator_note": "Percentages are calculated over non-null minimum_nights rows.",
     }
 
     # Review activity
@@ -207,9 +218,9 @@ def compute_eda_summary(df: pd.DataFrame) -> dict[str, Any]:
     )
     review_summary = {
         "unreviewed_count": zero_reviews_count,
-        "unreviewed_pct": _round((zero_reviews_count / total_rows) * 100.0),
+        "unreviewed_pct": _round((zero_reviews_count / total_rows) * 100.0) if total_rows else 0.0,
         "reviewed_count": int(len(reviewed_df)),
-        "overall_median_reviews": _round(df["number_of_reviews"].median(), 1),
+        "overall_median_reviews": _round(df["number_of_reviews"].median(), 1) if total_rows else None,
         "reviewed_median_reviews": _round(reviewed_df["number_of_reviews"].median(), 1)
         if not reviewed_df.empty
         else None,
@@ -225,26 +236,54 @@ def compute_eda_summary(df: pd.DataFrame) -> dict[str, Any]:
     host_summary: dict[str, Any] = {}
     if "calculated_host_listings_count" in df.columns:
         hlc = df["calculated_host_listings_count"]
+        unique_hosts = int(df["host_id"].nunique()) if "host_id" in df.columns else None
+        hosts_10_plus = (
+            int(df.loc[hlc >= 10, "host_id"].nunique())
+            if "host_id" in df.columns
+            else None
+        )
         host_summary = {
-            "single_listing_count": int((hlc == 1).sum()),
-            "single_listing_pct": _round((hlc == 1).mean() * 100.0),
-            "multi_listing_10_plus_count": int((hlc >= 10).sum()),
-            "multi_listing_10_plus_pct": _round((hlc >= 10).mean() * 100.0),
-            "max_listings_by_single_host": int(hlc.max()),
+            "unique_hosts_count": unique_hosts,
+            "listings_by_single_listing_hosts": int((hlc == 1).sum()),
+            "listings_by_single_listing_hosts_pct": _round((hlc == 1).mean() * 100.0)
+            if total_rows
+            else 0.0,
+            "hosts_with_10_plus_listings": hosts_10_plus,
+            "listings_by_10_plus_hosts": int((hlc >= 10).sum()),
+            "listings_by_10_plus_hosts_pct": _round((hlc >= 10).mean() * 100.0)
+            if total_rows
+            else 0.0,
+            "max_listings_by_single_host": int(hlc.max()) if total_rows else 0,
         }
 
     license_summary: dict[str, Any] = {}
-    if "license" in df.columns:
+    if "license_status" in df.columns:
+        ls = df["license_status"]
+        missing_lic = int((ls == "missing").sum())
+        exempt_lic = int((ls == "exempt").sum())
+        registered_lic = int((ls == "registered").sum())
+        unknown_lic = int((ls == "unknown").sum())
+        license_summary = {
+            "missing_count": missing_lic,
+            "missing_pct": _round((missing_lic / total_rows) * 100.0) if total_rows else 0.0,
+            "exempt_count": exempt_lic,
+            "exempt_pct": _round((exempt_lic / total_rows) * 100.0) if total_rows else 0.0,
+            "registered_count": registered_lic,
+            "registered_pct": _round((registered_lic / total_rows) * 100.0) if total_rows else 0.0,
+            "unknown_count": unknown_lic,
+            "unknown_pct": _round((unknown_lic / total_rows) * 100.0) if total_rows else 0.0,
+        }
+    elif "license" in df.columns:
         missing_lic = int(df["license"].isna().sum())
         exempt_lic = int((df["license"] == "Exempt").sum())
         other_lic = int((df["license"].notna() & (df["license"] != "Exempt")).sum())
         license_summary = {
             "missing_count": missing_lic,
-            "missing_pct": _round((missing_lic / total_rows) * 100.0),
+            "missing_pct": _round((missing_lic / total_rows) * 100.0) if total_rows else 0.0,
             "exempt_count": exempt_lic,
-            "exempt_pct": _round((exempt_lic / total_rows) * 100.0),
-            "registered_other_count": other_lic,
-            "registered_other_pct": _round((other_lic / total_rows) * 100.0),
+            "exempt_pct": _round((exempt_lic / total_rows) * 100.0) if total_rows else 0.0,
+            "non_exempt_non_null_count": other_lic,
+            "non_exempt_non_null_pct": _round((other_lic / total_rows) * 100.0) if total_rows else 0.0,
         }
 
     overall_price_iqr = compute_iqr_stats(priced_df["price"])
@@ -266,59 +305,103 @@ def compute_eda_summary(df: pd.DataFrame) -> dict[str, Any]:
     top_borough = borough_by_price[0] if borough_by_price else None
     bottom_borough = borough_by_price[-1] if borough_by_price else None
 
-    highest_outlier_room = max(
-        iqr_by_room_type.items(),
-        key=lambda item: item[1]["outlier_rate_pct"] or 0.0,
+    highest_outlier_room = (
+        max(
+            iqr_by_room_type.items(),
+            key=lambda item: item[1]["outlier_rate_pct"] or 0.0,
+        )
+        if iqr_by_room_type
+        else None
     )
 
-    findings = [
-        {
-            "id": "finding_1",
-            "title": "Market dominated by Entire Homes/Apartments and Private Rooms",
-            "detail": (
-                f"Entire home/apt ({entire_share}%) and Private room ({private_share}%) "
-                "account for the vast majority of listings, while Hotel room and Shared room "
-                "make up a small niche. Median nightly prices differ sharply: "
-                f"Hotel room (${hotel_med}), Entire home/apt (${entire_med}), "
-                f"and Private room (${private_med})."
-            ),
-        },
-        {
-            "id": "finding_2",
-            "title": "Missing prices reflect inactive or zero-availability listings",
-            "detail": (
-                f"{len(unpriced_df):,} listings ({missing_price_pct:.1f}%) have missing prices. "
-                f"Their median availability is {availability_summary['missing_price_median_availability_days']} days/year, "
-                f"compared with {availability_summary['priced_median_availability_days']} days/year for priced listings — "
-                "justifying keeping them flagged instead of blindly dropping or imputing fake prices."
-            ),
-        },
-        {
-            "id": "finding_3",
-            "title": "Minimum stays are heavily concentrated at 30+ nights",
-            "detail": (
-                f"{min_nights_summary['count_30_plus_nights']:,} listings "
-                f"({min_nights_summary['pct_30_plus_nights']}%) require at least 30 nights per booking "
-                f"(median minimum stay: {min_nights_summary['median_nights']} nights), while only "
-                f"{min_nights_summary['pct_short_term_1_to_6']}% allow 1–6 night short stays. "
-                "This pattern is consistent with a market tilted toward mid-term stays."
-            ),
-        },
-        {
-            "id": "finding_4",
-            "title": "Heavily right-skewed prices with distinct outlier rates by room type",
-            "detail": (
-                f"Overall mean price (${overall_price_mean}) is much higher than the median "
-                f"(${overall_price_iqr['median']}), with a maximum of ${overall_price_iqr['max_value']:,.2f} "
-                f"and an overall IQR upper-tail outlier rate of {overall_price_iqr['outlier_rate_pct']}%. "
-                f"Analyzed separately by room type, {highest_outlier_room[0]} has the highest "
-                f"outlier rate at {highest_outlier_room[1]['outlier_rate_pct']}% "
-                f"(upper limit: ${highest_outlier_room[1]['upper_limit']:,.2f})."
-            ),
-        },
-    ]
+    unpriced_zero_avail_count = int((unpriced_df["availability_365"] == 0).sum())
+    unpriced_zero_avail_pct = (
+        _round((unpriced_zero_avail_count / len(unpriced_df)) * 100.0)
+        if not unpriced_df.empty
+        else 0.0
+    )
 
-    if top_borough and bottom_borough:
+    findings: list[dict[str, str]] = []
+
+    if total_rows > 0 and entire_share is not None and private_share is not None:
+        price_parts = [
+            f"{rt} (${val})"
+            for rt, val in [
+                ("Hotel room", hotel_med),
+                ("Entire home/apt", entire_med),
+                ("Private room", private_med),
+            ]
+            if val is not None
+        ]
+        price_clause = (
+            f" Median nightly prices differ sharply: {', '.join(price_parts)}."
+            if price_parts
+            else " No valid nightly price observations are available in this subset."
+        )
+        findings.append(
+            {
+                "id": "finding_1",
+                "title": "Market dominated by Entire Homes/Apartments and Private Rooms",
+                "detail": (
+                    f"Entire home/apt ({entire_share}%) and Private room ({private_share}%) "
+                    "account for the vast majority of listings, while Hotel room and Shared room "
+                    f"make up a small niche.{price_clause}"
+                ),
+            }
+        )
+
+    if total_rows > 0:
+        priced_avail_med = availability_summary["priced_median_availability_days"]
+        priced_avail_text = (
+            f"{priced_avail_med} days/year for priced listings"
+            if priced_avail_med is not None
+            else "no priced listings present"
+        )
+        findings.append(
+            {
+                "id": "finding_2",
+                "title": "Missing prices strongly correlate with zero-availability listings",
+                "detail": (
+                    f"{len(unpriced_df):,} listings ({missing_price_pct:.2f}%) have missing prices. "
+                    f"{unpriced_zero_avail_count:,} of them ({unpriced_zero_avail_pct:.2f}%) have 0 days available "
+                    f"(median availability: {availability_summary['missing_price_median_availability_days']} days/year, "
+                    f"vs. {priced_avail_text}) — "
+                    "justifying keeping them flagged instead of dropping or imputing fake prices."
+                ),
+            }
+        )
+
+    if min_nights_summary["non_null_count"] > 0:
+        findings.append(
+            {
+                "id": "finding_3",
+                "title": "Minimum stays are heavily concentrated at 30+ nights",
+                "detail": (
+                    f"{min_nights_summary['count_30_plus_nights']:,} listings "
+                    f"({min_nights_summary['pct_30_plus_nights']}% of {min_nights_summary['non_null_count']:,} non-null rows) "
+                    f"require at least 30 nights per booking (median minimum stay: {min_nights_summary['median_nights']} nights), "
+                    f"while {min_nights_summary['pct_short_term_1_to_6']}% allow 1–6 night short stays."
+                ),
+            }
+        )
+
+    if overall_price_iqr["count"] > 0 and highest_outlier_room is not None:
+        findings.append(
+            {
+                "id": "finding_4",
+                "title": "Heavily right-skewed prices with distinct outlier rates by room type",
+                "detail": (
+                    f"Overall mean price (${overall_price_mean}) is much higher than the median "
+                    f"(${overall_price_iqr['median']}), with a maximum of ${overall_price_iqr['max_value']:,.2f} "
+                    f"and an overall IQR upper-tail outlier rate of {overall_price_iqr['outlier_rate_pct']}%. "
+                    f"Analyzed separately by room type, {highest_outlier_room[0]} has the highest "
+                    f"outlier rate at {highest_outlier_room[1]['outlier_rate_pct']}% "
+                    f"(upper limit: ${highest_outlier_room[1]['upper_limit']:,.2f})."
+                ),
+            }
+        )
+
+    if top_borough and bottom_borough and bottom_borough["median_price"]:
         ratio = round(top_borough["median_price"] / bottom_borough["median_price"], 2)
         findings.append(
             {
@@ -334,6 +417,17 @@ def compute_eda_summary(df: pd.DataFrame) -> dict[str, Any]:
         )
 
     return {
+        "data_context": {
+            "note": (
+                "Static snapshot of listings data. Missing prices are preserved (not imputed) "
+                "and excluded from price denominators; review dates reflect the snapshot extraction window."
+            ),
+            "last_review_range": (
+                f"{review_summary['last_review_min']} to {review_summary['last_review_max']}"
+                if review_summary["last_review_min"]
+                else None
+            ),
+        },
         "dataset_overview": {
             "total_listings": total_rows,
             "total_columns": int(df.shape[1]),
@@ -388,73 +482,78 @@ def generate_charts(
     priced_df = df[df["price"].notna()].copy()
 
     # 1. Room Type Distribution
-    fig, ax = plt.subplots(figsize=(8.5, 4.8))
     rt_data = sorted(summary["room_type_summary"], key=lambda x: x["total_listings"])
-    labels = [r["room_type"] for r in rt_data]
-    counts = [r["total_listings"] for r in rt_data]
-    shares = [r["share_pct"] for r in rt_data]
-    bars = ax.barh(labels, counts, color=PALETTE[: len(labels)], height=0.6)
-    ax.set_title("Airbnb Listing Distribution by Room Type", fontsize=13, fontweight="bold", color=SLATE, pad=12)
-    ax.set_xlabel("Number of Listings", fontsize=11, color=SLATE)
-    ax.grid(axis="x", color="#E2E8F0", linestyle="--", linewidth=0.8)
-    ax.grid(axis="y", visible=False)
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-    max_c = max(counts) if counts else 1
-    ax.set_xlim(0, max_c * 1.24)
-    for bar, cnt, pct in zip(bars, counts, shares):
-        ax.text(
-            bar.get_width() + max_c * 0.015,
-            bar.get_y() + bar.get_height() / 2,
-            f"{cnt:,} ({pct:.1f}%)",
-            va="center",
-            fontsize=9.5,
-            color=SLATE,
-            fontweight="bold",
-        )
-    fig.text(0.01, 0.01, f"n = {len(df):,} total listings", fontsize=8.5, color=MUTED)
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
-    p1 = out_dir / "01_room_type_distribution.png"
-    fig.savefig(p1, dpi=150)
-    plt.close(fig)
-    saved_paths.append(p1)
+    if rt_data:
+        fig, ax = plt.subplots(figsize=(8.5, 4.8))
+        labels = [r["room_type"] for r in rt_data]
+        counts = [r["total_listings"] for r in rt_data]
+        shares = [r["share_pct"] for r in rt_data]
+        # Highlight largest categories in calm blue/teal rather than alert red.
+        bar_colors = ["#64748B", "#F59E0B", "#0D9488", "#2563EB"][-len(labels) :]
+        bars = ax.barh(labels, counts, color=bar_colors, height=0.6)
+        ax.set_title("Airbnb Listing Distribution by Room Type", fontsize=13, fontweight="bold", color=SLATE, pad=12)
+        ax.set_xlabel("Number of Listings", fontsize=11, color=SLATE)
+        ax.grid(axis="x", color="#E2E8F0", linestyle="--", linewidth=0.8)
+        ax.grid(axis="y", visible=False)
+        ax.spines["top"].set_visible(False)
+        ax.spines["right"].set_visible(False)
+        max_c = max(counts) if counts else 1
+        ax.set_xlim(0, max_c * 1.24)
+        for bar, cnt, pct in zip(bars, counts, shares):
+            ax.text(
+                bar.get_width() + max_c * 0.015,
+                bar.get_y() + bar.get_height() / 2,
+                f"{cnt:,} ({pct:.1f}%)",
+                va="center",
+                fontsize=9.5,
+                color=SLATE,
+                fontweight="bold",
+            )
+        fig.text(0.01, 0.01, f"n = {len(df):,} total listings", fontsize=8.5, color=MUTED)
+        fig.tight_layout(rect=(0, 0.03, 1, 1))
+        p1 = out_dir / "01_room_type_distribution.png"
+        fig.savefig(p1, dpi=150)
+        plt.close(fig)
+        saved_paths.append(p1)
 
     # 2. Price Distribution (capped at 99th percentile for readability)
-    p99 = float(priced_df["price"].quantile(0.99)) if not priced_df.empty else 1000.0
-    clipped_prices = priced_df[priced_df["price"] <= p99]["price"]
-    median_p = summary["dataset_overview"]["overall_price_median"]
-    mean_p = summary["dataset_overview"]["overall_price_mean"]
-    fig, ax = plt.subplots(figsize=(9, 5))
-    ax.hist(clipped_prices, bins=45, color=PALETTE[0], edgecolor="white", alpha=0.88)
-    if median_p is not None:
-        ax.axvline(median_p, color="#DC2626", linestyle="--", linewidth=2, label=f"Median: ${median_p:,.0f}")
-    if mean_p is not None and mean_p <= p99:
-        ax.axvline(mean_p, color="#F59E0B", linestyle=":", linewidth=2.2, label=f"Mean: ${mean_p:,.0f}")
-    ax.set_title("Nightly Price Distribution (Up to 99th Percentile)", fontsize=13, fontweight="bold", color=SLATE, pad=12)
-    ax.set_xlabel("Nightly Price (USD)", fontsize=11, color=SLATE)
-    ax.set_ylabel("Number of Listings", fontsize=11, color=SLATE)
-    _apply_clean_style(ax)
-    ax.legend(frameon=True, facecolor="white", edgecolor="#E2E8F0")
-    fig.text(
-        0.01,
-        0.01,
-        f"Showing {len(clipped_prices):,} priced listings ≤ ${p99:,.0f} (top 1% extreme tail omitted for readability; max = ${priced_df['price'].max():,.0f}).",
-        fontsize=8.2,
-        color=MUTED,
-    )
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
-    p2 = out_dir / "02_price_distribution.png"
-    fig.savefig(p2, dpi=150)
-    plt.close(fig)
-    saved_paths.append(p2)
+    if not priced_df.empty:
+        p99 = float(priced_df["price"].quantile(0.99))
+        clipped_prices = priced_df[priced_df["price"] <= p99]["price"]
+        omitted_count = int(len(priced_df) - len(clipped_prices))
+        median_p = summary["dataset_overview"]["overall_price_median"]
+        mean_p = summary["dataset_overview"]["overall_price_mean"]
+        fig, ax = plt.subplots(figsize=(9, 5))
+        ax.hist(clipped_prices, bins=45, color=PALETTE[0], edgecolor="white", alpha=0.88)
+        if median_p is not None:
+            ax.axvline(median_p, color="#DC2626", linestyle="--", linewidth=2, label=f"Median: ${median_p:,.0f}")
+        if mean_p is not None and mean_p <= p99:
+            ax.axvline(mean_p, color="#F59E0B", linestyle=":", linewidth=2.2, label=f"Mean: ${mean_p:,.0f}")
+        ax.set_title("Nightly Price Distribution (Up to 99th Percentile)", fontsize=13, fontweight="bold", color=SLATE, pad=12)
+        ax.set_xlabel("Nightly Price (USD)", fontsize=11, color=SLATE)
+        ax.set_ylabel("Number of Listings", fontsize=11, color=SLATE)
+        _apply_clean_style(ax)
+        ax.legend(frameon=True, facecolor="white", edgecolor="#E2E8F0")
+        fig.text(
+            0.01,
+            0.01,
+            f"Showing {len(clipped_prices):,} priced listings ≤ ${p99:,.0f} ({omitted_count:,} top-tail listings omitted; max = ${priced_df['price'].max():,.0f}).",
+            fontsize=8.2,
+            color=MUTED,
+        )
+        fig.tight_layout(rect=(0, 0.03, 1, 1))
+        p2 = out_dir / "02_price_distribution.png"
+        fig.savefig(p2, dpi=150)
+        plt.close(fig)
+        saved_paths.append(p2)
 
     # 3. Median vs Mean Price by Borough
-    if summary["borough_summary"]:
-        b_sorted = sorted(
-            [b for b in summary["borough_summary"] if b["median_price"] is not None],
-            key=lambda x: x["median_price"],
-            reverse=True,
-        )
+    b_sorted = sorted(
+        [b for b in summary["borough_summary"] if b["median_price"] is not None],
+        key=lambda x: x["median_price"],
+        reverse=True,
+    )
+    if b_sorted:
         b_labels = [b["borough"] for b in b_sorted]
         b_medians = [b["median_price"] for b in b_sorted]
         b_means = [b["mean_price"] for b in b_sorted]
@@ -483,65 +582,78 @@ def generate_charts(
         saved_paths.append(p3)
 
     # 4. Availability Distribution: Priced vs Missing-Price Listings
-    fig, ax = plt.subplots(figsize=(9, 5))
-    bins = np.linspace(0, 365, 25)
     unpriced_avail = df[df["price"].isna()]["availability_365"].dropna()
     priced_avail = priced_df["availability_365"].dropna()
-    ax.hist(priced_avail, bins=bins, alpha=0.72, color=PALETTE[0], label=f"Has price (n={len(priced_avail):,}, median={priced_avail.median():.0f}d)")
-    ax.hist(unpriced_avail, bins=bins, alpha=0.72, color=PALETTE[3], label=f"Missing price (n={len(unpriced_avail):,}, median={unpriced_avail.median():.0f}d)")
-    ax.set_title("365-Day Availability: Priced vs. Missing-Price Listings", fontsize=13, fontweight="bold", color=SLATE, pad=12)
-    ax.set_xlabel("Availability in Next 365 Days", fontsize=11, color=SLATE)
-    ax.set_ylabel("Number of Listings", fontsize=11, color=SLATE)
-    _apply_clean_style(ax)
-    ax.legend(frameon=True, facecolor="white", edgecolor="#E2E8F0")
-    fig.text(0.01, 0.01, "Missing-price listings cluster heavily at 0 days available, explaining why they are flagged rather than dropped.", fontsize=8.2, color=MUTED)
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
-    p4 = out_dir / "04_availability_distribution.png"
-    fig.savefig(p4, dpi=150)
-    plt.close(fig)
-    saved_paths.append(p4)
+    if not priced_avail.empty or not unpriced_avail.empty:
+        fig, ax = plt.subplots(figsize=(9, 5))
+        bins = np.linspace(0, 365, 25)
+        if not priced_avail.empty:
+            ax.hist(priced_avail, bins=bins, alpha=0.72, color=PALETTE[0], label=f"Has price (n={len(priced_avail):,}, median={priced_avail.median():.0f}d)")
+        if not unpriced_avail.empty:
+            ax.hist(unpriced_avail, bins=bins, alpha=0.72, color=PALETTE[3], label=f"Missing price (n={len(unpriced_avail):,}, median={unpriced_avail.median():.0f}d)")
+        ax.set_title("365-Day Availability: Priced vs. Missing-Price Listings", fontsize=13, fontweight="bold", color=SLATE, pad=12)
+        ax.set_xlabel("Availability in Next 365 Days", fontsize=11, color=SLATE)
+        ax.set_ylabel("Number of Listings", fontsize=11, color=SLATE)
+        _apply_clean_style(ax)
+        ax.legend(frameon=True, facecolor="white", edgecolor="#E2E8F0")
+        fig.text(0.01, 0.01, "Missing-price listings cluster heavily at 0 days available, consistent with flagging rather than dropping.", fontsize=8.2, color=MUTED)
+        fig.tight_layout(rect=(0, 0.03, 1, 1))
+        p4 = out_dir / "04_availability_distribution.png"
+        fig.savefig(p4, dpi=150)
+        plt.close(fig)
+        saved_paths.append(p4)
 
     # 5. IQR Outlier Analysis by Room Type (Boxplot on log scale for full visibility)
-    fig, ax = plt.subplots(figsize=(9.5, 5.2))
-    room_order = [r["room_type"] for r in summary["room_type_summary"]]
-    data_groups = [
-        priced_df.loc[priced_df["room_type"] == rt, "price"].values for rt in room_order
+    room_order = [
+        r["room_type"]
+        for r in summary["room_type_summary"]
+        if r["priced_listings"] > 0
     ]
-    bp = ax.boxplot(
-        data_groups,
-        tick_labels=room_order,
-        patch_artist=True,
-        showfliers=True,
-        flierprops={"marker": "o", "markersize": 2.5, "alpha": 0.25, "markeredgecolor": MUTED},
-        medianprops={"color": "#DC2626", "linewidth": 2},
-    )
-    for patch, color in zip(bp["boxes"], PALETTE):
-        patch.set_facecolor(color)
-        patch.set_alpha(0.65)
-    ax.set_yscale("log")
-    log_ticks = [20, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000]
-    min_p = float(priced_df["price"].min()) if not priced_df.empty else 20.0
-    max_p = float(priced_df["price"].max()) if not priced_df.empty else 30000.0
-    visible_ticks = [t for t in log_ticks if min_p * 0.8 <= t <= max_p * 1.2]
-    if visible_ticks:
-        ax.set_yticks(visible_ticks)
-    ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda y, _: f"${y:,.0f}"))
-    ax.yaxis.set_minor_formatter(mticker.NullFormatter())
-    ax.set_title("Price Distribution & IQR Outliers by Room Type (Log Scale)", fontsize=13, fontweight="bold", color=SLATE, pad=12)
-    ax.set_ylabel("Nightly Price (USD, log scale)", fontsize=11, color=SLATE)
-    _apply_clean_style(ax)
-    iqr_map = summary["price_outliers_iqr"]["by_room_type"]
-    x_labels = [
-        f"{rt}\nLimit: ${iqr_map[rt]['upper_limit']:,.0f}\nOutliers: {iqr_map[rt]['outlier_rate_pct']}%"
-        for rt in room_order
-    ]
-    ax.set_xticklabels(x_labels, fontsize=9.2)
-    fig.text(0.01, 0.01, "Upper limit = Q3 + 1.5 × IQR calculated separately per room type.", fontsize=8.5, color=MUTED)
-    fig.tight_layout(rect=(0, 0.03, 1, 1))
-    p5 = out_dir / "05_price_outliers_iqr_boxplot.png"
-    fig.savefig(p5, dpi=150)
-    plt.close(fig)
-    saved_paths.append(p5)
+    if not priced_df.empty and room_order:
+        fig, ax = plt.subplots(figsize=(9.5, 5.2))
+        data_groups = [
+            priced_df.loc[priced_df["room_type"] == rt, "price"].values for rt in room_order
+        ]
+        bp = ax.boxplot(
+            data_groups,
+            tick_labels=room_order,
+            patch_artist=True,
+            showfliers=True,
+            flierprops={"marker": "o", "markersize": 2.5, "alpha": 0.25, "markeredgecolor": MUTED},
+            medianprops={"color": "#DC2626", "linewidth": 2},
+        )
+        for patch, color in zip(bp["boxes"], PALETTE):
+            patch.set_facecolor(color)
+            patch.set_alpha(0.65)
+        ax.set_yscale("log")
+        log_ticks = [20, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000]
+        min_p = float(priced_df["price"].min())
+        max_p = float(priced_df["price"].max())
+        visible_ticks = [t for t in log_ticks if min_p * 0.8 <= t <= max_p * 1.2]
+        if visible_ticks:
+            ax.set_yticks(visible_ticks)
+        ax.yaxis.set_major_formatter(mticker.FuncFormatter(lambda y, _: f"${y:,.0f}"))
+        ax.yaxis.set_minor_formatter(mticker.NullFormatter())
+        ax.set_title("Price Distribution & IQR Outliers by Room Type (Log Scale)", fontsize=13, fontweight="bold", color=SLATE, pad=12)
+        ax.set_ylabel("Nightly Price (USD, log scale)", fontsize=11, color=SLATE)
+        _apply_clean_style(ax)
+        iqr_map = summary["price_outliers_iqr"]["by_room_type"]
+        def _fmt_limit(val: float | None) -> str:
+            if val is None:
+                return "N/A"
+            return f"${val:,.0f}" if float(val).is_integer() else f"${val:,.2f}"
+
+        x_labels = [
+            f"{rt}\nLimit: {_fmt_limit(iqr_map[rt]['upper_limit'])}\nOutliers: {iqr_map[rt]['outlier_rate_pct']}%"
+            for rt in room_order
+        ]
+        ax.set_xticklabels(x_labels, fontsize=9.2)
+        fig.text(0.01, 0.01, "Upper limit = Q3 + 1.5 × IQR calculated separately per room type.", fontsize=8.5, color=MUTED)
+        fig.tight_layout(rect=(0, 0.03, 1, 1))
+        p5 = out_dir / "05_price_outliers_iqr_boxplot.png"
+        fig.savefig(p5, dpi=150)
+        plt.close(fig)
+        saved_paths.append(p5)
 
     # 6. Geographic Price Map (if latitude and longitude exist)
     if {"latitude", "longitude"}.issubset(priced_df.columns):
@@ -563,6 +675,9 @@ def generate_charts(
             ax.set_title("Geographic Distribution of Priced Listings (NYC)", fontsize=13, fontweight="bold", color=SLATE, pad=12)
             ax.set_xlabel("Longitude", fontsize=11, color=SLATE)
             ax.set_ylabel("Latitude", fontsize=11, color=SLATE)
+            # Preserve true NYC geographic proportions (~40.7° N latitude).
+            mean_lat = float(geo_df["latitude"].mean())
+            ax.set_aspect(1.0 / np.cos(np.radians(mean_lat)))
             ax.spines["top"].set_visible(False)
             ax.spines["right"].set_visible(False)
             ax.grid(color="#E2E8F0", linestyle="--", linewidth=0.6, alpha=0.7)
@@ -610,16 +725,17 @@ def print_eda_report(summary: dict[str, Any], chart_paths: list[Path]) -> None:
         f"Priced: {overview['priced_listings']:,} ({overview['priced_pct']}%) | "
         f"Missing price: {overview['missing_price_listings']:,} ({overview['missing_price_pct']}%)"
     )
-    print(
-        f"Overall price -> Median: ${overview['overall_price_median']:,.2f} | "
-        f"Mean: ${overview['overall_price_mean']:,.2f}"
-    )
+    med_str = f"${overview['overall_price_median']:,.2f}" if overview["overall_price_median"] is not None else "N/A"
+    mean_str = f"${overview['overall_price_mean']:,.2f}" if overview["overall_price_mean"] is not None else "N/A"
+    print(f"Overall price -> Median: {med_str} | Mean: {mean_str}")
 
     print("\n--- Price Outliers (IQR Method by Room Type) ---")
     for room, stats in summary["price_outliers_iqr"]["by_room_type"].items():
+        r_med = f"${stats['median']:>6,.2f}" if stats["median"] is not None else "   N/A"
+        r_lim = f"${stats['upper_limit']:>8,.2f}" if stats["upper_limit"] is not None else "     N/A"
         print(
-            f"  {room:16s} | n={stats['count']:>6,} | Median: ${stats['median']:>6,.2f} | "
-            f"Upper limit: ${stats['upper_limit']:>8,.2f} | "
+            f"  {room:16s} | n={stats['count']:>6,} | Median: {r_med} | "
+            f"Upper limit: {r_lim} | "
             f"Outliers: {stats['outlier_count']:>4,} ({stats['outlier_rate_pct']:.2f}%)"
         )
 

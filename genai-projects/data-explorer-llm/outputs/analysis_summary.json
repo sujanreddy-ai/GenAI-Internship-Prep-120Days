@@ -1,4 +1,8 @@
 {
+  "data_context": {
+    "note": "Static snapshot of listings data. Missing prices are preserved (not imputed) and excluded from price denominators; review dates reflect the snapshot extraction window.",
+    "last_review_range": "2011-05-12 to 2026-09-14"
+  },
   "dataset_overview": {
     "total_listings": 29918,
     "total_columns": 23,
@@ -194,12 +198,18 @@
     }
   },
   "minimum_nights_summary": {
+    "non_null_count": 29910,
+    "missing_count": 8,
     "median_nights": 30.0,
-    "pct_30_plus_nights": 80.71,
     "count_30_plus_nights": 24139,
+    "pct_30_plus_nights": 80.71,
     "count_exact_30_nights": 23222,
+    "count_short_term_1_to_6": 5648,
     "pct_short_term_1_to_6": 18.88,
-    "count_over_365_nights": 16
+    "count_7_to_29_nights": 123,
+    "pct_7_to_29_nights": 0.41,
+    "count_over_365_nights": 16,
+    "denominator_note": "Percentages are calculated over non-null minimum_nights rows."
   },
   "review_summary": {
     "unreviewed_count": 8114,
@@ -222,10 +232,12 @@
     }
   },
   "host_summary": {
-    "single_listing_count": 12950,
-    "single_listing_pct": 43.28,
-    "multi_listing_10_plus_count": 8076,
-    "multi_listing_10_plus_pct": 26.99,
+    "unique_hosts_count": 16148,
+    "listings_by_single_listing_hosts": 12950,
+    "listings_by_single_listing_hosts_pct": 43.28,
+    "hosts_with_10_plus_listings": 237,
+    "listings_by_10_plus_hosts": 8076,
+    "listings_by_10_plus_hosts_pct": 26.99,
     "max_listings_by_single_host": 889
   },
   "license_summary": {
@@ -233,8 +245,10 @@
     "missing_pct": 82.86,
     "exempt_count": 2877,
     "exempt_pct": 9.62,
-    "registered_other_count": 2250,
-    "registered_other_pct": 7.52
+    "registered_count": 2250,
+    "registered_pct": 7.52,
+    "unknown_count": 0,
+    "unknown_pct": 0.0
   },
   "price_outliers_iqr": {
     "overall": {
@@ -304,17 +318,17 @@
     {
       "id": "finding_1",
       "title": "Market dominated by Entire Homes/Apartments and Private Rooms",
-      "detail": "Entire home/apt (54.85%) and Private room (42.96%) account for the vast majority of listings, while Hotel room and Shared room make up a small niche. Median nightly prices differ sharply: Hotel room ($650.0), Entire home/apt ($218.0), and Private room ($115.0)."
+      "detail": "Entire home/apt (54.85%) and Private room (42.96%) account for the vast majority of listings, while Hotel room and Shared room make up a small niche. Median nightly prices differ sharply: Hotel room ($650.0), Entire home/apt ($218.0), Private room ($115.0)."
     },
     {
       "id": "finding_2",
-      "title": "Missing prices reflect inactive or zero-availability listings",
-      "detail": "10,512 listings (35.1%) have missing prices. Their median availability is 0.0 days/year, compared with 276.0 days/year for priced listings \u2014 justifying keeping them flagged instead of blindly dropping or imputing fake prices."
+      "title": "Missing prices strongly correlate with zero-availability listings",
+      "detail": "10,512 listings (35.14%) have missing prices. 7,009 of them (66.68%) have 0 days available (median availability: 0.0 days/year, vs. 276.0 days/year for priced listings) \u2014 justifying keeping them flagged instead of dropping or imputing fake prices."
     },
     {
       "id": "finding_3",
       "title": "Minimum stays are heavily concentrated at 30+ nights",
-      "detail": "24,139 listings (80.71%) require at least 30 nights per booking (median minimum stay: 30.0 nights), while only 18.88% allow 1\u20136 night short stays. This pattern is consistent with a market tilted toward mid-term stays."
+      "detail": "24,139 listings (80.71% of 29,910 non-null rows) require at least 30 nights per booking (median minimum stay: 30.0 nights), while 18.88% allow 1\u20136 night short stays."
     },
     {
       "id": "finding_4",

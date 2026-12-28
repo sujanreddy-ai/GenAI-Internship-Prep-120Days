@@ -42,10 +42,15 @@ class AnalyticalSummary(BaseModel):
     )
 
 
-def get_api_key(env_file: Path = DEFAULT_ENV_FILE) -> str | None:
-    """Load .env if present and return GEMINI_API_KEY (or GOOGLE_API_KEY) without logging it."""
+def _load_env_file(env_file: Path) -> None:
+    """Load environment variables from .env if present (never overrides shell vars)."""
     if env_file.exists():
         load_dotenv(dotenv_path=env_file, override=False)
+
+
+def get_api_key(env_file: Path = DEFAULT_ENV_FILE) -> str | None:
+    """Return GEMINI_API_KEY (or GOOGLE_API_KEY) without logging it."""
+    _load_env_file(env_file)
 
     for var_name in ("GEMINI_API_KEY", "GOOGLE_API_KEY"):
         value = os.getenv(var_name, "").strip()
@@ -58,8 +63,7 @@ def get_model_name(explicit_model: str | None = None, env_file: Path = DEFAULT_E
     """Resolve the Gemini model name from CLI flag, environment, or default."""
     if explicit_model:
         return explicit_model.strip()
-    if env_file.exists():
-        load_dotenv(dotenv_path=env_file, override=False)
+    _load_env_file(env_file)
     return os.getenv("GEMINI_MODEL", DEFAULT_MODEL).strip() or DEFAULT_MODEL
 
 
@@ -112,38 +116,6 @@ def generate_gemini_summary(
     Passing an injected `client` makes unit testing easy without network calls.
     """
     selected_model = get_model_name(explicit_model=model, env_file=env_file)
-
-    if client is None:
-        api_key = get_api_key(env_file=env_file)
-        if not api_key:
-            return {
-                "status": "skipped",
-                "model": selected_model,
-                "message": (
-                    "Gemini API key not configured. To enable AI summaries, copy "
-                    ".env.example to .env and set GEMINI_API_KEY."
-                ),
-                "summary": None,
-            }
-
-        try:
-            from google import genai
-            from google.genai import types
-        except ImportError:
-            return {
-                "status": "error",
-                "model": selected_model,
-                "message": (
-                    "The 'google-genai' package is not installed. "
-                    "Install it with: python -m pip install google-genai"
-                ),
-                "summary": None,
-            }
-
-        client = genai.Client(api_key=api_key)
-    else:
-        from google.genai import types
-
     system_instruction = (
         "You are a careful senior data analyst writing an executive brief. "
         "Every number you cite must come directly from the provided JSON metrics."
@@ -151,15 +123,62 @@ def generate_gemini_summary(
     prompt = build_prompt(summary)
 
     try:
-        response = client.models.generate_content(
-            model=selected_model,
-            contents=prompt,
-            config=types.GenerateContentConfig(
+        config: Any
+        if client is None:
+            api_key = get_api_key(env_file=env_file)
+            if not api_key:
+                return {
+                    "status": "skipped",
+                    "model": selected_model,
+                    "message": (
+                        "Gemini API key not configured. To enable AI summaries, copy "
+                        ".env.example to .env and set GEMINI_API_KEY."
+                    ),
+                    "summary": None,
+                }
+
+            try:
+                from google import genai
+                from google.genai import types
+            except ImportError:
+                return {
+                    "status": "error",
+                    "model": selected_model,
+                    "message": (
+                        "The 'google-genai' package is not installed. "
+                        "Install it with: python -m pip install google-genai"
+                    ),
+                    "summary": None,
+                }
+
+            client = genai.Client(api_key=api_key)
+            config = types.GenerateContentConfig(
                 system_instruction=system_instruction,
                 temperature=0.2,
                 response_mime_type="application/json",
                 response_schema=AnalyticalSummary,
-            ),
+            )
+        else:
+            try:
+                from google.genai import types
+
+                config = types.GenerateContentConfig(
+                    system_instruction=system_instruction,
+                    temperature=0.2,
+                    response_mime_type="application/json",
+                    response_schema=AnalyticalSummary,
+                )
+            except ImportError:
+                config = {
+                    "system_instruction": system_instruction,
+                    "temperature": 0.2,
+                    "response_mime_type": "application/json",
+                }
+
+        response = client.models.generate_content(
+            model=selected_model,
+            contents=prompt,
+            config=config,
         )
         raw_text = _extract_response_text(response)
         validated = validate_summary_payload(raw_text)
@@ -176,7 +195,7 @@ def generate_gemini_summary(
             "message": f"Invalid response from Gemini: {exc}",
             "summary": None,
         }
-    except Exception as exc:  # noqa: BLE001 — catch SDK/network/auth errors gracefully
+    except Exception as exc:  # noqa: BLE001 — catch SDK/network/auth/init errors gracefully
         # Never dump potential secrets or massive tracebacks to the user.
         error_type = type(exc).__name__
         return {
@@ -255,7 +274,12 @@ def main() -> None:
         )
         return
 
-    eda_summary = json.loads(args.summary_file.read_text(encoding="utf-8"))
+    try:
+        eda_summary = json.loads(args.summary_file.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError) as exc:
+        print(f"Failed to read valid JSON from {args.summary_file}: {exc}")
+        return
+
     result = generate_gemini_summary(eda_summary, model=args.model)
     print_gemini_result(result)
 

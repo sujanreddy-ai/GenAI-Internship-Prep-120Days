@@ -130,16 +130,36 @@ def clean_listings_data(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any]]
     df_cleaned.loc[zero_review_missing, "reviews_per_month"] = 0.0
 
     # Treat negative prices as invalid data points by coercing to NaN (flag count).
-    negative_price_count = int((df_cleaned["price"] < 0).sum())
+    negative_price_mask = df_cleaned["price"].notna() & (df_cleaned["price"] < 0)
+    negative_price_count = int(negative_price_mask.sum())
     if negative_price_count > 0:
-        df_cleaned.loc[df_cleaned["price"] < 0, "price"] = pd.NA
+        df_cleaned.loc[negative_price_mask, "price"] = pd.NA
 
     # Add explicit analytical flags rather than discarding rows with missing values.
     df_cleaned["has_price"] = df_cleaned["price"].notna()
-    df_cleaned["has_reviews"] = df_cleaned["number_of_reviews"] > 0
-    df_cleaned["is_long_term_min"] = df_cleaned["minimum_nights"] >= 30
+    df_cleaned["has_reviews"] = df_cleaned["number_of_reviews"].fillna(0) > 0
+
+    # Preserve unknown minimum_nights as <NA> instead of silently turning NaN into False.
+    long_term_flag = pd.Series(pd.NA, index=df_cleaned.index, dtype="boolean")
+    valid_min_nights = df_cleaned["minimum_nights"].notna()
+    long_term_flag.loc[valid_min_nights] = (
+        df_cleaned.loc[valid_min_nights, "minimum_nights"] >= 30
+    )
+    df_cleaned["is_long_term_min"] = long_term_flag
+
+    # Classify license strings conservatively; unknown formats never default to registered.
     if "license" in df_cleaned.columns:
-        df_cleaned["is_licensed"] = df_cleaned["license"].notna()
+        license_clean = df_cleaned["license"].astype("string").str.strip().replace("", pd.NA)
+        license_lower = license_clean.str.lower()
+        is_exempt = license_lower.eq("exempt").fillna(False)
+        is_registered = license_lower.str.match(r"^ose-strreg-\d+$").fillna(False)
+        is_unknown = license_clean.notna() & ~is_exempt & ~is_registered
+
+        license_status = pd.Series("missing", index=df_cleaned.index, dtype="string")
+        license_status.loc[is_unknown] = "unknown"
+        license_status.loc[is_registered] = "registered"
+        license_status.loc[is_exempt] = "exempt"
+        df_cleaned["license_status"] = license_status
 
     # Drop exact duplicate rows only if any exist.
     exact_dupes_before = int(df_cleaned.duplicated().sum())
@@ -190,6 +210,18 @@ def save_cleaned_data(
     return output_path
 
 
+def _display_path(path_value: str | Path) -> str:
+    """Format paths relative to PROJECT_ROOT when possible so local user paths stay private."""
+    raw_path = Path(path_value)
+    if not raw_path.is_absolute():
+        return str(raw_path).replace("\\", "/")
+    resolved = raw_path.resolve()
+    try:
+        return str(resolved.relative_to(PROJECT_ROOT)).replace("\\", "/")
+    except ValueError:
+        return str(resolved)
+
+
 def run_cleaning_pipeline(
     raw_file: Path = DEFAULT_RAW_FILE,
     processed_file: Path = DEFAULT_PROCESSED_FILE,
@@ -198,7 +230,7 @@ def run_cleaning_pipeline(
     df_raw = load_raw_data(raw_file)
     df_cleaned, report = clean_listings_data(df_raw)
     saved_path = save_cleaned_data(df_cleaned, processed_file)
-    report["output_file"] = str(saved_path)
+    report["output_file"] = _display_path(saved_path)
     report["output_size_bytes"] = int(saved_path.stat().st_size)
     return df_cleaned, report
 

@@ -2,8 +2,8 @@
 
 A reproducible Python data analysis and Generative AI project that cleans, validates, explores, visualizes, and summarizes a real-world Airbnb listings dataset using **Pandas**, **NumPy**, **Matplotlib**, and **Google's `google-genai` SDK**.
 
-> **Status:** Local V1 complete (cloud deployment is not part of V1).
-> Gemini API integration is implemented with structured JSON output and graceful fallback when credentials are not configured.
+> **Status:** Local V1 complete and audited (cloud deployment is not part of V1).
+> Gemini API integration is implemented with structured JSON output, verified on live credentials (`outputs/gemini_summary.json`, gitignored), and falls back cleanly when credentials are absent or `--skip-llm` is used.
 
 ---
 
@@ -81,7 +81,7 @@ data-explorer-llm/
 │   ├── gemini_cli.py            # Gemini API integration with structured JSON output
 │   └── main.py                  # End-to-end pipeline runner
 └── tests/
-    └── test_pipeline.py         # 10 unit tests covering cleaning, EDA, and Gemini fallback
+    └── test_pipeline.py         # 19 unit & integration tests covering cleaning, EDA, and Gemini fallback
 ```
 
 ---
@@ -175,9 +175,9 @@ Implemented in [`src/data_cleaning.py`](src/data_cleaning.py):
    - `reviews_per_month`: Filled with `0.0` for all `8,114` missing rows because **every single one** has `number_of_reviews == 0`.
    - `price`: **Kept as `NaN`** (`10,512` rows, `35.14%`) and flagged via `has_price` rather than dropped or imputed with fake values, because their median availability is `0` days/year.
    - `last_review`: Left as `NaT` for unreviewed listings (`8,114` rows).
-5. **Derived analytical flags:** Added `has_price`, `has_reviews`, `is_long_term_min` (`minimum_nights >= 30`), and `is_licensed`.
+5. **Derived analytical flags:** Added `has_price`, `has_reviews`, `is_long_term_min` (nullable boolean preserving `<NA>` for the `8` rows missing `minimum_nights`), and `license_status` (`missing`, `exempt`, `registered` for `OSE-STRREG-*`, or `unknown` for unrecognized strings).
 6. **Duplicate checks:** `0` exact duplicate rows and `0` duplicate listing IDs found.
-7. **Output verification:** Saves `data/processed/listings_cleaned.csv` (`29,918 × 23`, `5.89 MB`) and verifies it exists and is non-empty.
+7. **Output verification:** Saves `data/processed/listings_cleaned.csv` (`29,918 × 23`, `5.95 MB`) and verifies it exists and is non-empty.
 
 ---
 
@@ -201,16 +201,16 @@ All metrics below are computed directly from `data/raw/listings.csv` (`n = 29,91
 
 ### Key Summary Metrics
 - **Overall Nightly Price:** Median **`$182.00`** | Mean **`$310.19`** | Max **`$31,538.00`**
-- **Missing Price:** `10,512` listings (`35.14%`), median availability **`0.0` days/year** vs. **`276.0` days/year** for priced listings.
-- **Minimum Stay (`>= 30` nights):** `24,139` listings (`80.71%`); only `18.88%` allow `1–6` night stays.
+- **Missing Price:** `10,512` listings (`35.14%`); `7,009` of them (`66.68%`) have `0` days available (median **`0.0` days/year** vs. **`276.0` days/year** for priced listings).
+- **Minimum Stay (`29,910` non-null rows; `8` missing):** `24,139` listings (`80.71%`) require `30+` nights, `5,648` (`18.88%`) allow `1–6` night short stays, and `123` (`0.41%`) require `7–29` nights.
 - **Unreviewed Listings:** `8,114` (`27.12%`); reviewed listings have a median of `12.0` reviews and mean `0.92` reviews/month.
-- **Host Concentration:** `43.28%` are single-listing hosts; `26.99%` belong to hosts with `10+` listings (max: `889`).
-- **License Field:** `82.86%` missing, `9.62%` `Exempt`, `7.52%` other registered values.
+- **Host Concentration (`16,148` unique hosts):** `12,950` listings (`43.28%`) belong to single-listing hosts, while `8,076` listings (`26.99%`) belong to `237` hosts managing `10+` listings (max: `889` listings by one host).
+- **License Field:** `82.86%` `missing` (`24,791`), `9.62%` `exempt` (`2,877`), `7.52%` `registered` (`2,250`), `0.0%` `unknown` (`0`).
 
 ### 5 Data-Backed Findings
 1. **Market dominated by Entire Homes/Apartments and Private Rooms:** `Entire home/apt` (`54.85%`, median `$218.00`) and `Private room` (`42.96%`, median `$115.00`) make up nearly the entire market, while `Hotel room` (`1.55%`, median `$650.00`) and `Shared room` (`0.64%`, median `$91.00`) are small niches.
-2. **Missing prices reflect inactive or zero-availability listings:** The `10,512` missing-price listings (`35.14%`) have a median `availability_365` of `0.0` days, compared with `276.0` days for priced listings — justifying flagging instead of dropping or imputing.
-3. **Minimum stays are heavily concentrated at 30+ nights:** `24,139` listings (`80.71%`) require at least 30 nights (median minimum stay: `30.0`), while only `18.88%` allow `1–6` night short stays.
+2. **Missing prices strongly correlate with zero-availability listings:** The `10,512` missing-price listings (`35.14%`) have a median `availability_365` of `0.0` days (`66.68%` are at exactly `0` days), compared with `276.0` days for priced listings — justifying flagging instead of dropping or imputing.
+3. **Minimum stays are heavily concentrated at 30+ nights:** `24,139` listings (`80.71%` of `29,910` non-null rows) require at least `30` nights (median minimum stay: `30.0`), while `18.88%` allow `1–6` night short stays.
 4. **Heavily right-skewed prices with distinct outlier rates by room type:** Overall mean (`$310.19`) far exceeds median (`$182.00`), with an overall IQR upper-tail outlier rate of `8.5%`. Analyzed separately, `Private room` has the highest outlier rate (`10.16%`).
 5. **Strong geographic price gap across boroughs:** `Manhattan` has the highest median nightly price (`$265.00`), roughly `2.51×` higher than `Staten Island` (`$105.50`), and holds `45.73%` of all listings.
 
@@ -271,7 +271,8 @@ Implemented in [`src/gemini_cli.py`](src/gemini_cli.py) using Google's current o
 - **No actual booking or revenue data:** High availability can mean either low demand or open supply, and review counts are only a loose proxy for stays.
 - **Missing prices (`35.14%`):** Price metrics represent active/priced listings only (`n = 19,406`).
 - **Extreme right skew:** Luxury outliers up to `$31,538/night` distort mean prices; medians and IQR limits are much more reliable.
-- **No external API live test yet:** Gemini integration is verified with mocked SDK unit tests and missing-key fallback checks; a live Gemini API run requires adding your own `GEMINI_API_KEY` to `.env`.
+- **Snapshot review dates:** `last_review` spans `2011-05-12` to `2026-09-14`, reflecting the static snapshot extraction window (no historical time-series changes are tracked).
+- **LLM verification scope:** A live Gemini API run (`outputs/gemini_summary.json`, gitignored) was verified against `outputs/analysis_summary.json` with zero fabricated numbers, while automated `pytest` tests use mocked SDK clients so CI/local testing works without spending quota.
 
 ---
 

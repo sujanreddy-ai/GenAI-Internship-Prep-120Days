@@ -12,6 +12,7 @@ try:
     from .data_cleaning import (
         DEFAULT_PROCESSED_FILE,
         DEFAULT_RAW_FILE,
+        _display_path,
         print_cleaning_report,
         run_cleaning_pipeline,
     )
@@ -31,6 +32,7 @@ except ImportError:
     from data_cleaning import (
         DEFAULT_PROCESSED_FILE,
         DEFAULT_RAW_FILE,
+        _display_path,
         print_cleaning_report,
         run_cleaning_pipeline,
     )
@@ -66,23 +68,31 @@ def build_execution_report(
     cleaned = cleaning_report["cleaned"]
     dq = cleaning_report["data_quality"]
 
+    med_price = overview.get("overall_price_median")
+    mean_price = overview.get("overall_price_mean")
+    price_pair = (
+        f"${med_price:,.2f} / ${mean_price:,.2f}"
+        if med_price is not None and mean_price is not None
+        else "N/A"
+    )
+
     lines = [
         "DATA EXPLORER + GEMINI — EXECUTION REPORT",
         f"Run timestamp: {timestamp}",
         "-" * 50,
         f"Raw dataset shape       : ({raw['rows']:,}, {raw['columns']})",
         f"Cleaned dataset shape   : ({cleaned['rows']:,}, {cleaned['columns']})",
-        f"Cleaned CSV output      : {cleaning_report['output_file']}",
+        f"Cleaned CSV output      : {_display_path(cleaning_report['output_file'])}",
         f"Invalid dates coerced   : {dq['invalid_dates_coerced']:,}",
         f"Missing prices kept     : {dq['rows_missing_price_preserved']:,}",
         f"Priced listings         : {overview['priced_listings']:,} ({overview['priced_pct']}%)",
-        f"Median / Mean price     : ${overview['overall_price_median']:,.2f} / ${overview['overall_price_mean']:,.2f}",
+        f"Median / Mean price     : {price_pair}",
         f"Charts generated        : {len(chart_paths)}",
-        f"EDA JSON summary        : {summary_file}",
+        f"EDA JSON summary        : {_display_path(summary_file)}",
         f"Gemini status           : {gemini_result['status']} ({gemini_result['message']})",
     ]
     if gemini_file is not None:
-        lines.append(f"Gemini JSON output      : {gemini_file}")
+        lines.append(f"Gemini JSON output      : {_display_path(gemini_file)}")
 
     lines.append("\nKEY DATA-BACKED FINDINGS:")
     for idx, finding in enumerate(eda_summary["key_findings"], start=1):
